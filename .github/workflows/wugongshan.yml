@@ -1,0 +1,30 @@
+name: wugongshan-watch
+
+# 武功山反穿徒步天气与灾害预警监控
+# 数据源：Open-Meteo（温度/风/降水，含数字高程修正）+ nmc/和风（官方预警）
+# 注意：和风在山区不做海拔修正（实测金顶报得比山脚还热），故温度类数据不用和风
+
+on:
+  schedule:
+    - cron: "0 23 * * *"   # 北京时间 07:00（早上出发前决策）
+    - cron: "0 11 * * *"   # 北京时间 19:00（晚间复盘 + 次日准备）
+  workflow_dispatch: {}    # 临行前可手动触发
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 武功山反穿天气监控
+        env:
+          QW_HOST: ${{ secrets.QW_HOST }}
+          QW_KEY: ${{ secrets.QW_KEY }}
+          WECOM_WEBHOOK_URL: ${{ secrets.WECOM_WEBHOOK_URL }}
+          WEATHER_QUIET: "1"
+        run: python wugongshan_watch.py
