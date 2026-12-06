@@ -38,11 +38,18 @@ jobs:
           WGS_TRIP: ${{ secrets.WGS_TRIP }}
         run: |
           python wugongshan_watch.py --alert-only
-          # 状态文件有变化才提交，避免刷屏 commit
+          # 状态文件有变化才提交，避免刷屏 commit。
+          # 注意：alert-watch.yml 与本工作流同为 "*/30 * * * *"，会同时 checkout 同一 commit，
+          # 两边都提交状态文件时后推的一方必然 non-fast-forward。故先 pull --rebase 再重试。
           if git status --porcelain | grep -q "wgs_state.json"; then
             git config user.name "weather-bot"
             git config user.email "weather-bot@users.noreply.github.com"
             git add .wgs_state.json
             git commit -m "chore: update wugongshan state [skip ci]"
-            git push
+            for i in 1 2 3; do
+              if git push; then break; fi
+              echo "push 被拒，rebase 后重试 ($i/3)"
+              git pull --rebase --autostash origin main || true
+              sleep 5
+            done
           fi
