@@ -7,8 +7,7 @@ name: wugongshan-watch
 on:
   schedule:
     - cron: "0 23 * * *"   # 北京时间 07:00（早上出发前决策）
-    - cron: "0 11 * * *"   # 北京时间 19:00（晚间复盘 + 次日准备）
-  workflow_dispatch: {}    # 临行前可手动触发
+  workflow_dispatch: {}    # 山脚/临行前可手动触发，随时取实时数据
 
 permissions:
   contents: read
@@ -27,4 +26,5 @@ jobs:
           QW_KEY: ${{ secrets.QW_KEY }}
           WECOM_WEBHOOK_URL: ${{ secrets.WECOM_WEBHOOK_URL }}
           WEATHER_QUIET: "1"
+          WGS_TRIP: ${{ secrets.WGS_TRIP }}
         run: python wugongshan_watch.py
