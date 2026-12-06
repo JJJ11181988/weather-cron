@@ -40,10 +40,17 @@ jobs:
         run: |
           python alert_watch.py
           # 仅当状态文件有变化时才提交（避免刷屏 commit）
+          # 注意：wugongshan-alert.yml 与本工作流同为 "*/30 * * * *"，会同时 checkout 同一 commit，
+          # 两边都提交状态文件时后推的一方必然 non-fast-forward。故先 pull --rebase 再重试。
           if git status --porcelain | grep -q "alert_state.json"; then
             git config user.name "weather-bot"
             git config user.email "weather-bot@users.noreply.github.com"
             git add .alert_state.json
             git commit -m "chore: update alert state [skip ci]"
-            git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
+            for i in 1 2 3; do
+              if git push; then break; fi
+              echo "push 被拒，rebase 后重试 ($i/3)"
+              git pull --rebase --autostash origin main || true
+              sleep 5
+            done
           fi
