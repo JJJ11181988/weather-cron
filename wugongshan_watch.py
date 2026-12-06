@@ -254,12 +254,15 @@ def scan_only(days=2):
 
     if trip is None:
         _log("武功山突发扫描：未配置行程日期 WGS_TRIP，跳过")
+        print("WGS_SCAN: skip (trip not configured)")
         return 0
     if today < trip[0] - timedelta(days=5):
         _log(f"武功山突发扫描：距行程 {trip[0]} 还有 {(trip[0]-today).days} 天，未进 5 天窗口，跳过")
+        print("WGS_SCAN: skip (outside window)")
         return 0
     if today > trip[1]:
         _log("武功山突发扫描：行程已结束，跳过")
+        print("WGS_SCAN: skip (trip finished)")
         return 0
 
     found = list(collect_official_alerts())
@@ -297,6 +300,7 @@ def scan_only(days=2):
 
     if not new:
         _log(f"武功山突发扫描：当前 {len(found)} 项风险，无新增，不推送")
+        print(f"WGS_SCAN: active, {len(found)} risks, 0 new (no push)")
         return 0
 
     content = "\n".join(f"- {t}" for t in new)
@@ -305,6 +309,9 @@ def scan_only(days=2):
     resp = push_all(f"## 武功山{tag} {now_bj:%m-%d %H:%M}\n{content}")
     if resp is None:
         print("推送失败：检查 WECOM_WEBHOOK_URL")
+        print("WGS_SCAN: PUSH FAILED")
+    else:
+        print(f"WGS_SCAN: active, {len(found)} risks, {len(new)} new (pushed)")
     return 0
 
 
@@ -417,6 +424,9 @@ def main(argv=None):
     resp = push_all(f"## 武功山反穿 · 天气监控 {now_bj:%m-%d %H:%M}\n{content}")
     if resp is None:
         print("推送失败：检查 WECOM_WEBHOOK_URL")
+        print("WGS_DAILY: PUSH FAILED")
+    else:
+        print("WGS_DAILY: sent")
     return 0
 
 
