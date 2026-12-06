@@ -1,0 +1,48 @@
+name: wugongshan-alert
+
+# 武功山反穿 · 突发风险扫描（每 30 分钟）
+#
+# 设计要点：
+#  1. 脚本自带行程门控 —— 只有「临行前 5 天 ~ 行程结束」才会真正扫描并推送，
+#     其余时间静默退出，不会在未来两个月里天天推无关天气。
+#  2. 去重键哈希后存 .wgs_state.json，只在出现"新"风险时推送，同一风险不重复打扰。
+#  3. public 仓库 Actions 分钟数不计费，30 分钟频率无成本压力。
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch: {}   # 可手动触发：山脚/山中随时取一次实时风险
+
+permissions:
+  contents: write          # 需要把 .wgs_state.json 提交回仓库做去重持久化
+
+concurrency:
+  group: wugongshan-alert
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 突发风险扫描
+        env:
+          QW_HOST: ${{ secrets.QW_HOST }}
+          QW_KEY: ${{ secrets.QW_KEY }}
+          WECOM_WEBHOOK_URL: ${{ secrets.WECOM_WEBHOOK_URL }}
+          WEATHER_QUIET: "1"
+          # 行程日期（Secret，不用 Variable —— public 仓库的 Variable 是公开的）
+          WGS_TRIP: ${{ secrets.WGS_TRIP }}
+        run: |
+          python wugongshan_watch.py --alert-only
+          # 状态文件有变化才提交，避免刷屏 commit
+          if git status --porcelain | grep -q "wgs_state.json"; then
+            git config user.name "weather-bot"
+            git config user.email "weather-bot@users.noreply.github.com"
+            git add .wgs_state.json
+            git commit -m "chore: update wugongshan state [skip ci]"
+            git push
+          fi
